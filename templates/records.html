@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Records · Dunes Carnival{% endblock %}
+{% block content %}
+<div class="head-row">
+  <h1>Records</h1>
+  {% if me.role == 'admin' %}
+  <a class="btn ghost" href="{{ url_for('export_records', q=q, status=status) }}">Download CSV</a>
+  {% endif %}
+</div>
+
+<form class="inline-form filters" method="get">
+  <label class="grow">Search
+    <input name="q" value="{{ q }}" placeholder="Name, email or ticket code">
+  </label>
+  <label>Status
+    <select name="status">
+      <option value="">All</option>
+      <option value="issued" {{ 'selected' if status == 'issued' }}>Waiting</option>
+      <option value="used" {{ 'selected' if status == 'used' }}>Checked in</option>
+    </select>
+  </label>
+  <button class="btn" type="submit">Filter</button>
+</form>
+
+<section class="panel">
+  <h2>Tickets <span class="muted">({{ tickets|length }})</span></h2>
+  {% if tickets %}
+  <div class="scroll-x">
+  <table>
+    <thead><tr><th>Code</th><th>Holder</th><th>Email</th><th>Type</th><th>Status</th><th>Issued</th></tr></thead>
+    <tbody>
+    {% for t in tickets %}
+      <tr>
+        <td><a href="{{ url_for('ticket', code=t.code) }}">{{ t.code }}</a></td>
+        <td>{{ t.holder_name }}</td>
+        <td>{{ t.email or t.phone or '—' }}</td>
+        <td>{{ TICKET_TYPES[t.ticket_type].label if t.ticket_type in TICKET_TYPES else t.ticket_type }}</td>
+        <td><span class="pill {{ t.status }}">{{ 'Checked in' if t.status == 'used' else 'Waiting' }}</span></td>
+        <td>{{ t.created_at.strftime('%d %b %H:%M') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">No tickets match. Clear the filters or issue a new ticket.</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Scan log <span class="muted">(last 50)</span></h2>
+  {% if logs %}
+  <div class="scroll-x">
+  <table>
+    <thead><tr><th>Time</th><th>Code</th><th>Result</th><th>Scanned by</th></tr></thead>
+    <tbody>
+    {% for s in logs %}
+      <tr>
+        <td>{{ s.scanned_at.strftime('%d %b %H:%M:%S') }}</td>
+        <td>{{ s.ticket_code }}</td>
+        <td><span class="pill {{ s.result }}">{{ {'valid':'Let in','used':'Already used','invalid':'Not found'}[s.result] }}</span></td>
+        <td>{{ s.user.username if s.user else '—' }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p class="empty">No scans recorded yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

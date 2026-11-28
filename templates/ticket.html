@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Issue ticket · Dunes Carnival{% endblock %}
+{% block content %}
+<h1>Issue a ticket</h1>
+
+<form method="post" class="panel form-row">
+  <label>Holder name
+    <input name="holder_name" required maxlength="120" autofocus>
+  </label>
+  <label>Email
+    <input name="email" type="email" required maxlength="120" inputmode="email">
+  </label>
+  <label>Phone <span class="muted">(optional)</span>
+    <input name="phone" type="tel" maxlength="30" inputmode="tel">
+  </label>
+  <label>Ticket type
+    <select name="ticket_type">
+      {% for key, info in TICKET_TYPES.items() %}
+      <option value="{{ key }}">{{ info.label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button class="btn primary" type="submit">Issue ticket</button>
+</form>
+
+{% if shown %}
+  {% set tt = TICKET_TYPES.get(shown.ticket_type) or (TICKET_TYPES.values()|first) %}
+  <div class="ticket-fit" id="fit">
+    <article class="ticket" id="ticket"
+             style="--c: {{ tt.color }}; --c-dark: {{ tt.dark }}; --badge-text: {{ tt.text }}">
+      <div class="edge"></div>
+
+      <div class="logo"><img src="{{ url_for('static', filename='images/school-logo.png') }}" alt="School logo"></div>
+      <p class="school">{{ EVENT.school }}</p>
+      <h2 class="title">{{ EVENT.title_1 }}<br><b>{{ EVENT.title_2 }}</b> {{ EVENT.year }}</h2>
+      <span class="badge">{{ tt.label }}</span>
+
+      <div class="hr"></div>
+
+      <p class="lbl holder-lbl">Pass holder</p>
+      <p class="holder-name">{{ shown.holder_name }}</p>
+      <p class="holder-email">{{ shown.email or shown.phone or '' }}</p>
+
+      <div class="info">
+        <div class="col c1"><p class="lbl">Date &amp; time</p><p class="val">{{ EVENT.when }}</p></div>
+        <div class="col c2"><p class="lbl">Venue</p><p class="val">{{ EVENT.venue }}</p></div>
+      </div>
+
+      <div class="vline"></div>
+      <div class="qr"><img src="{{ url_for('qr_image', code=shown.code) }}" alt="QR code for {{ shown.code }}"></div>
+      <p class="tcode">{{ shown.code }}</p>
+      <p class="scan">Scan at entrance</p>
+    </article>
+  </div>
+
+  <div class="actions">
+    <button class="btn primary" type="button" id="dl" data-code="{{ shown.code }}">Download ticket image</button>
+    <button class="btn" type="button" onclick="window.print()">Print ticket</button>
+  </div>
+{% else %}
+  <div class="panel empty-state">
+    <p>Fill in the details above. The ticket appears here, ready to download or print.</p>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if shown %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+(function () {
+  const fit = document.getElementById('fit');
+  const ticket = document.getElementById('ticket');
+
+  function resize() {                      // scale the 1120x623 ticket to the screen
+    const k = Math.min(1, fit.clientWidth / 1120);
+    ticket.style.transform = 'scale(' + k + ')';
+    fit.style.height = (623 * k) + 'px';
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  document.getElementById('dl').addEventListener('click', async function (e) {
+    const btn = e.currentTarget;
+    btn.disabled = true; btn.textContent = 'Preparing…';
+    try {
+      await document.fonts.ready;
+      const clone = ticket.cloneNode(true);          // full-size copy, so the PNG is always sharp
+      clone.removeAttribute('id');
+      clone.style.transform = 'none';
+      clone.style.position = 'fixed';
+      clone.style.left = '-10000px';
+      clone.style.top = '0';
+      document.body.appendChild(clone);
+      const canvas = await html2canvas(clone, { scale: 2, backgroundColor: null, useCORS: true });
+      clone.remove();
+      const a = document.createElement('a');
+      a.download = btn.dataset.code + '.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    } catch (err) {
+      alert('Could not create the image. Use Print and choose "Save as PDF" instead.');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Download ticket image';
+    }
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

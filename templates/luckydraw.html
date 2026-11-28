@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Lucky draw · Dunes Carnival{% endblock %}
+{% block content %}
+<h1>Lucky draw</h1>
+<p class="muted">Only guests who have been scanned in can win, and nobody wins twice.
+  <b id="eligible">{{ eligible }}</b> eligible right now.</p>
+
+<section class="draw-stage">
+  <div class="wheel" id="wheel" aria-live="polite">Ready</div>
+  <div class="prize-line" id="prize-line"></div>
+  <div class="inline-form center">
+    <label class="grow">Prize for this draw
+      <input id="prize" placeholder="e.g. Weekend desert camp for two" maxlength="120">
+    </label>
+    <button class="btn primary big" id="draw-btn" type="button" {{ 'disabled' if not eligible }}>Draw a winner</button>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="head-row">
+    <h2>Winners</h2>
+    {% if winners %}
+    <form method="post" action="{{ url_for('reset_winners') }}"
+          onsubmit="return confirm('Clear every winner and make all checked-in guests eligible again?')">
+      <button class="btn ghost small" type="submit">Clear winners</button>
+    </form>
+    {% endif %}
+  </div>
+  <ul class="winners" id="winners">
+    {% for w in winners %}
+    <li><b>{{ w.ticket.holder_name }}</b><span>{{ w.prize }}</span><em>{{ w.ticket.code }}</em></li>
+    {% endfor %}
+  </ul>
+  <p class="empty" id="no-winners" {{ 'hidden' if winners }}>No winners yet.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const names = {{ names|tojson }};
+  const wheel = document.getElementById('wheel');
+  const btn = document.getElementById('draw-btn');
+  const list = document.getElementById('winners');
+  const eligible = document.getElementById('eligible');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  btn.addEventListener('click', async function () {
+    btn.disabled = true;
+    wheel.classList.remove('won');
+    let timer;
+    if (!reduce && names.length > 1) {
+      timer = setInterval(() => { wheel.textContent = names[Math.floor(Math.random() * names.length)]; }, 70);
+    } else {
+      wheel.textContent = 'Drawing…';
+    }
+    const [res] = await Promise.all([
+      fetch('/api/luckydraw', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prize: document.getElementById('prize').value })
+      }).catch(() => null),
+      new Promise(r => setTimeout(r, reduce ? 300 : 2200))
+    ]);
+    clearInterval(timer);
+
+    if (!res) { wheel.textContent = 'No connection'; btn.disabled = false; return; }
+    const d = await res.json();
+    if (!d.ok) { wheel.textContent = d.message; return; }
+
+    wheel.textContent = d.name;
+    wheel.classList.add('won');
+    document.getElementById('prize-line').textContent = d.prize;
+    eligible.textContent = d.remaining;
+    const li = document.createElement('li');
+    li.innerHTML = '<b></b><span></span><em></em>';
+    li.children[0].textContent = d.name;
+    li.children[1].textContent = d.prize;
+    li.children[2].textContent = d.code;
+    list.prepend(li);
+    document.getElementById('no-winners').hidden = true;
+    btn.disabled = d.remaining === 0;
+  });
+})();
+</script>
+{% endblock %}

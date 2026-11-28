@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Scan entry · Dunes Carnival{% endblock %}
+{% block content %}
+<h1>Scan entry</h1>
+
+<div class="split">
+  <div class="panel">
+    <div id="reader" class="reader"></div>
+    <p class="muted" id="cam-note">Allow camera access, then hold the ticket's QR code in the frame.</p>
+    <form id="manual" class="inline-form">
+      <label class="grow">Or type the code
+        <input id="manual-code" placeholder="DIS-2026-0000" autocomplete="off" autocapitalize="characters">
+      </label>
+      <button class="btn" type="submit">Check</button>
+    </form>
+  </div>
+
+  <div>
+    <div id="verdict" class="verdict idle" aria-live="polite">
+      <b>Ready</b>
+      <span>Scan a ticket to see the result here.</span>
+    </div>
+    <div class="panel">
+      <h2>This session</h2>
+      <ul id="history" class="history"></ul>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  const verdict = document.getElementById('verdict');
+  const history = document.getElementById('history');
+  let busy = false, lastCode = '', lastAt = 0;
+
+  const titles = { valid: 'Let them in', used: 'Already used', invalid: 'Not a valid ticket' };
+
+  async function check(code) {
+    code = code.trim().toUpperCase();
+    if (!code || busy) return;
+    if (code === lastCode && Date.now() - lastAt < 4000) return;  // same QR still in frame
+    busy = true; lastCode = code; lastAt = Date.now();
+    try {
+      const res = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code })
+      });
+      if (res.status === 401) { location.href = '/login'; return; }
+      const d = await res.json();
+      verdict.className = 'verdict ' + d.result;
+      const who = d.holder ? d.holder + (d.ticket_type ? ' · ' + d.ticket_type : '') + '. ' : '';
+      verdict.innerHTML = '<b>' + titles[d.result] + '</b><span></span>';
+      verdict.querySelector('span').textContent = who + d.message;
+      const li = document.createElement('li');
+      li.className = d.result;
+      li.textContent = new Date().toLocaleTimeString() + '  ' + code + '  ' + titles[d.result];
+      history.prepend(li);
+      if (navigator.vibrate) navigator.vibrate(d.ok ? 80 : [120, 60, 120]);
+    } catch (e) {
+      verdict.className = 'verdict invalid';
+      verdict.innerHTML = '<b>No connection</b><span>Could not reach the server. Try again.</span>';
+    } finally {
+      busy = false;
+    }
+  }
+
+  document.getElementById('manual').addEventListener('submit', function (e) {
+    e.preventDefault();
+    const input = document.getElementById('manual-code');
+    lastCode = '';                       // manual entry always checks
+    check(input.value);
+    input.value = '';
+  });
+
+  if (window.Html5Qrcode) {
+    const qr = new Html5Qrcode('reader');
+    qr.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 240, height: 240 } },
+      text => check(text), () => {})
+      .catch(() => {
+        document.getElementById('cam-note').textContent =
+          'The camera is not available. Allow camera access in your browser, or type the code below.';
+      });
+  } else {
+    document.getElementById('cam-note').textContent =
+      'The scanner library did not load. You can still type ticket codes below.';
+  }
+})();
+</script>
+{% endblock %}

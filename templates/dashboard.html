@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Dunes Carnival{% endblock %}
+{% block content %}
+<h1>Tonight at the dunes</h1>
+
+<section class="stats">
+  <div class="stat"><b>{{ total }}</b><span>tickets issued</span></div>
+  <div class="stat good"><b>{{ used }}</b><span>checked in</span></div>
+  <div class="stat"><b>{{ waiting }}</b><span>still to arrive</span></div>
+</section>
+
+{% if total %}
+<div class="meter" aria-label="{{ used }} of {{ total }} checked in">
+  <i style="width: {{ (used / total * 100)|round(1) }}%"></i>
+</div>
+{% endif %}
+
+<section class="split">
+  <div class="panel">
+    <h2>Latest tickets</h2>
+    {% if recent_tickets %}
+    <table>
+      <tbody>
+      {% for t in recent_tickets %}
+        <tr>
+          <td><a href="{{ url_for('ticket', code=t.code) }}">{{ t.code }}</a></td>
+          <td>{{ t.holder_name }}</td>
+          <td><span class="pill {{ t.status }}">{{ 'Checked in' if t.status == 'used' else 'Waiting' }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">No tickets yet. <a href="{{ url_for('ticket') }}">Issue the first one.</a></p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Latest scans</h2>
+    {% if recent_scans %}
+    <table>
+      <tbody>
+      {% for s in recent_scans %}
+        <tr>
+          <td>{{ s.scanned_at.strftime('%H:%M:%S') }}</td>
+          <td>{{ s.ticket_code }}</td>
+          <td><span class="pill {{ s.result }}">{{ {'valid':'Let in','used':'Already used','invalid':'Not found'}[s.result] }}</span></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="empty">Nobody has been scanned in yet.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Sales by ticket type</h2>
+  <ul class="bars">
+    {% for key, info in TICKET_TYPES.items() %}
+      {% set n = by_type.get(key, 0) %}
+      <li>
+        <span>{{ info.label }}</span>
+        <i style="width: {{ (n / total * 100) if total else 0 }}%; background: {{ info.color }}"></i>
+        <b>{{ n }}</b>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

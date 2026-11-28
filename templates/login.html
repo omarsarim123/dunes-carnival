@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Sign in · Dunes Carnival{% endblock %}
+{% block body_class %}login-body{% endblock %}
+{% block main_class %}login-wrap{% endblock %}
+{% block content %}
+<section class="login-card">
+  <img src="{{ url_for('static', filename='images/logo.png') }}" alt="Dunes Carnival" width="84" height="84">
+  <h1>Dunes Carnival</h1>
+  <p class="muted">Staff sign-in for tickets, entry and the lucky draw.</p>
+  {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+  <form method="post" autocomplete="on">
+    <label>Username
+      <input name="username" required autofocus autocomplete="username">
+    </label>
+    <label>Password
+      <input name="password" type="password" required autocomplete="current-password">
+    </label>
+    <button class="btn primary wide" type="submit">Sign in</button>
+  </form>
+</section>
+{% endblock %}
